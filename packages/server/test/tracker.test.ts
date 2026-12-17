@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Tracker } from '../src/fusion/tracker';
+import { DEFAULT_TRACKER_CONFIG, Tracker } from '../src/fusion/tracker';
 import { aisAt, opticalAt, radarAt } from './helpers';
 
 const at = (t: number) => ({ x: 4000 + 15 * (t / 1000), y: 3000 + 5 * (t / 1000) });
@@ -91,6 +91,34 @@ describe('Tracker association and fusion', () => {
     const tracks = tr.snapshot(3000);
     expect(tracks).toHaveLength(1);
     expect(tracks[0]?.identity).toBe('M-1');
+  });
+});
+
+describe('Tracker manoeuvre handling', () => {
+  /** A fast aircraft flying straight, then turning at 0.05 rad/s, scanned by radar every 2 s. */
+  function fly(tracker: Tracker) {
+    let x = 2000, y = 2000, heading = 0;
+    const speed = 90;
+    for (let t = 0; t <= 60000; t += 2000) {
+      if (t >= 20000) heading += 0.05 * 2;
+      x += speed * 2 * Math.cos(heading);
+      y += speed * 2 * Math.sin(heading);
+      tracker.ingest([radarAt({ x, y }, t)], t);
+      tracker.advance(t);
+    }
+    return { tracks: tracker.snapshot(60000), truth: { x, y } };
+  }
+
+  it('keeps a single track on a hard-turning aircraft', () => {
+    const { tracks, truth } = fly(new Tracker());
+    expect(tracks.filter((t) => t.status !== 'tentative')).toHaveLength(1);
+    const [t] = tracks;
+    expect(Math.hypot((t?.position.x ?? 0) - truth.x, (t?.position.y ?? 0) - truth.y)).toBeLessThan(150);
+  });
+
+  it('regression: the previous tight gate and low process noise split the track on the same flight', () => {
+    const old = new Tracker({ ...DEFAULT_TRACKER_CONFIG, gateD2: 9.21, accelVariance: 0.25 });
+    expect(fly(old).tracks.length).toBeGreaterThan(1);
   });
 });
 

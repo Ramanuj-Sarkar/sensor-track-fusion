@@ -50,9 +50,13 @@ npm run verify     # lint + typecheck + tests with coverage thresholds + product
 
 - **Unit / property tests** (Vitest + fast-check): matrix inverse, Kalman covariance invariants, viewport round-trips, ellipse geometry.
 - **Behavioural tests**: lifecycle, multi-sensor fusion, identity separation of vessels 40 m apart, a case where greedy association fails and global assignment succeeds, arrival-order insensitivity, stale rejection.
-- **End-to-end quality test**: with the default scenario the engine must match >= 10 of 12 targets at < 60 m RMSE, degrade when both radars fail, and recover when they return.
+- **End-to-end quality test**: with the default scenario the engine must match all 12 targets at < 45 m RMSE with at most 1 false track, hold quality across several seeds and in a 60-target scene, degrade when both radars fail, and recover when they return.
 - **Integration test**: a real WebSocket server and client exchange schema-validated frames, operator commands and malformed input.
 - **CI** (`.github/workflows/ci.yml`): lint + typecheck, tests on Node 22 and 24 with coverage thresholds enforced per package, production build, and `npm audit`. Dependabot is configured.
+
+## Tuning notes
+
+False tracks were traced to manoeuvring targets (mostly aircraft) escaping an over-tight gate, not to radar clutter: the old track coasted for up to 15 s next to a new track on the same target. Raising process noise (`accelVariance` 0.25 -> 4) and the gate (`gateD2` 9.21 -> 16) cut average false tracks in a 60-target scene from 13.2 to 1.1 and RMSE from 58.8 m to 42.1 m. `Tracker manoeuvre handling` tests pin this, including a case showing the old settings split the track.
 
 ## Known simplifications
 

@@ -12,9 +12,23 @@ describe('Engine end-to-end fusion quality', () => {
   it('tracks the simulated targets accurately after warm-up', () => {
     const snap = runFor(new Engine({ seed: 42 }), 60000);
     expect(snap.truth).toHaveLength(12);
-    expect(snap.metrics.matched).toBeGreaterThanOrEqual(10);
-    expect(snap.metrics.rmse).toBeLessThan(60);
-    expect(snap.metrics.falseTracks).toBeLessThanOrEqual(2);
+    expect(snap.metrics.matched).toBe(12);
+    expect(snap.metrics.rmse).toBeLessThan(45);
+    expect(snap.metrics.falseTracks).toBeLessThanOrEqual(1);
+  });
+
+  it.each([1, 2, 3, 4])('holds quality across seeds (seed %i)', (seed) => {
+    const { metrics } = runFor(new Engine({ seed }), 60000);
+    expect(metrics.matched).toBeGreaterThanOrEqual(11);
+    expect(metrics.rmse).toBeLessThan(60);
+    expect(metrics.falseTracks).toBeLessThanOrEqual(2);
+  });
+
+  it('does not leave duplicate tracks behind in a crowded scene (60 targets)', () => {
+    const { metrics } = runFor(new Engine({ seed: 7, vessels: 40, aircraft: 20 }), 60000);
+    // Before retuning this scenario averaged ~13 false tracks (coasting duplicates of manoeuvring targets).
+    expect(metrics.falseTracks).toBeLessThanOrEqual(4);
+    expect(metrics.matched).toBeGreaterThanOrEqual(55);
   });
 
   it('is deterministic for a seed', () => {

@@ -13,9 +13,15 @@ import { at } from './matrix';
 import { toMeasurement, type Measurement } from './measurement';
 
 export interface TrackerConfig {
-  /** Squared-Mahalanobis gate. 9.21 is the 99% bound for 2 degrees of freedom. */
+  /**
+   * Squared-Mahalanobis gate. 16 is ~99.97% for 2 degrees of freedom. The textbook 99% (9.21)
+   * is too tight once targets manoeuvre: tracks lose their target and leave coasting duplicates.
+   */
   gateD2: number;
-  /** White-noise acceleration variance, m^2/s^4. */
+  /**
+   * White-noise acceleration variance, m^2/s^4. Must cover manoeuvring aircraft (turn rates up to
+   * 0.05 rad/s at 90 m/s is ~4.5 m/s^2 lateral), not just steady vessels.
+   */
   accelVariance: number;
   /** Initial velocity standard deviation, m/s. */
   initialSpeedSigma: number;
@@ -34,8 +40,8 @@ export interface TrackerConfig {
 }
 
 export const DEFAULT_TRACKER_CONFIG: TrackerConfig = {
-  gateD2: 9.21,
-  accelVariance: 0.25,
+  gateD2: 16,
+  accelVariance: 4,
   initialSpeedSigma: 30,
   confirmHits: 3,
   tentativeDropMs: 4000,

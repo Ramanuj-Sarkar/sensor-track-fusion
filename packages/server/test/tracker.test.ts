@@ -94,6 +94,40 @@ describe('Tracker association and fusion', () => {
   });
 });
 
+describe('Tracker global assignment', () => {
+  // Two stationary targets 200 m apart seen by the same optical sensor. On the second scan,
+  // m1 (140 m) is nearer B than A but is only *worth* assigning to A, because m2 (330 m) can
+  // only possibly belong to B. A per-measurement nearest-neighbour rule gives both to B.
+  it('resolves a competition for one track by minimising total cost across the scan', () => {
+    const tr = new Tracker();
+    tr.ingest([opticalAt({ x: 0, y: 0 }, 0, 'vessel'), opticalAt({ x: 200, y: 0 }, 0, 'vessel')], 0);
+    tr.ingest([opticalAt({ x: 140, y: 0 }, 1000, 'vessel'), opticalAt({ x: 330, y: 0 }, 1000, 'vessel')], 1000);
+    const tracks = tr.snapshot(1000);
+    expect(tracks).toHaveLength(2);
+    expect(tracks.map((t) => t.hits)).toEqual([2, 2]);
+  });
+
+  it('never assigns two measurements from one scan to the same track', () => {
+    const tr = new Tracker();
+    for (const t of [0, 1000, 2000]) tr.ingest([opticalAt({ x: 500, y: 500 }, t, 'vessel')], t);
+    // Target plus a nearby false alarm in the same scan: the extra one must not corrupt the track.
+    tr.ingest([opticalAt({ x: 500, y: 500 }, 3000, 'vessel'), opticalAt({ x: 520, y: 510 }, 3000, 'vessel')], 3000);
+    const tracks = tr.snapshot(3000);
+    expect(tracks).toHaveLength(2);
+    expect(tracks.find((t) => t.status === 'confirmed')?.hits).toBe(4);
+    expect(tracks.find((t) => t.status === 'tentative')?.hits).toBe(1);
+  });
+
+  it('does not let a measurement take a track already claimed by AIS identity in the same scan', () => {
+    const tr = new Tracker();
+    tr.ingest([aisAt({ x: 1000, y: 1000 }, 0, 'A')], 0);
+    tr.ingest([aisAt({ x: 1000, y: 1000 }, 1000, 'A')], 1000);
+    tr.ingest([opticalAt({ x: 1005, y: 1000 }, 2000, 'vessel'), aisAt({ x: 1000, y: 1000 }, 2000, 'A')], 2000);
+    // Different sensors -> different scans: the optical report may fuse with the AIS track.
+    expect(tr.snapshot(2000)).toHaveLength(1);
+  });
+});
+
 describe('Tracker delayed and out-of-order data', () => {
   it('discards reports older than the staleness window', () => {
     const tr = new Tracker();

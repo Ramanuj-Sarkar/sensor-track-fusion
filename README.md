@@ -25,7 +25,8 @@ packages/
 | --- | --- |
 | `kalman.ts` | Constant-velocity Kalman filter; Joseph-form update keeps covariance symmetric positive-definite |
 | `measurement.ts` | Radar polar -> Cartesian with first-order covariance propagation (anisotropic error ellipses) |
-| `tracker.ts` | Mahalanobis-gated nearest-neighbour association, hard identity match for AIS, tentative -> confirmed -> coasting -> dropped lifecycle, stale-report rejection |
+| `hungarian.ts` | Minimum-cost assignment (shortest-augmenting-path Hungarian), rectangular and gated variants; verified against a brute-force oracle |
+| `tracker.ts` | Per-scan global assignment on gated Mahalanobis cost, hard identity match for AIS, tentative -> confirmed -> coasting -> dropped lifecycle, stale-report rejection |
 | `metrics.ts` | RMSE / false tracks / missed targets against simulator ground truth |
 
 **Simulator** (`packages/server/src/sim`): deterministic per seed (mulberry32). Sensors have range limits, detection probability, Gaussian noise, radar clutter (Poisson false alarms) and per-sensor latency, so reports genuinely arrive out of order.
@@ -48,14 +49,14 @@ npm run verify     # lint + typecheck + tests with coverage thresholds + product
 ```
 
 - **Unit / property tests** (Vitest + fast-check): matrix inverse, Kalman covariance invariants, viewport round-trips, ellipse geometry.
-- **Behavioural tests**: lifecycle, multi-sensor fusion, identity separation of vessels 40 m apart, arrival-order insensitivity, stale rejection.
+- **Behavioural tests**: lifecycle, multi-sensor fusion, identity separation of vessels 40 m apart, a case where greedy association fails and global assignment succeeds, arrival-order insensitivity, stale rejection.
 - **End-to-end quality test**: with the default scenario the engine must match >= 10 of 12 targets at < 60 m RMSE, degrade when both radars fail, and recover when they return.
 - **Integration test**: a real WebSocket server and client exchange schema-validated frames, operator commands and malformed input.
 - **CI** (`.github/workflows/ci.yml`): lint + typecheck, tests on Node 22 and 24 with coverage thresholds enforced per package, production build, and `npm audit`. Dependabot is configured.
 
 ## Known simplifications
 
-- Association is greedy nearest-neighbour per measurement, not global (Hungarian / JPDA). Dense crossings can swap tracks.
+- Association is globally optimal *within one sensor scan* (Hungarian), but hard-decision: no JPDA/MHT, and no assignment across scans or sensors jointly. In the default scenario targets are far apart, so benchmarked accuracy matches the old greedy rule; the difference shows up in close-spaced and crossing cases (see `Tracker global assignment` tests).
 - A late report older than the filter time is folded in at the current filter time (bounded by `staleMs`), not re-run through history.
 - Geometry is a local flat plane in meters; no geodesy.
 - No browser-level (Playwright) tests yet; the UI is covered by component and reducer tests.

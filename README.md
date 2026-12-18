@@ -17,6 +17,7 @@ packages/
   shared/   protocol schemas, branded ids, parse helpers
   server/   simulator -> tracker (Kalman fusion) -> engine -> ws server
   web/      React + canvas map, track table, sensor fault injection, replay timeline
+  e2e/      Playwright browser tests against the real server + web app
 ```
 
 **Fusion** (`packages/server/src/fusion`)
@@ -46,13 +47,15 @@ Env: `PORT`, `SEED` (server), `VITE_WS_URL` (web).
 
 ```bash
 npm run verify     # lint + typecheck + tests with coverage thresholds + production build
+npm run test:e2e   # Playwright browser tests (first run: npx playwright install chromium)
 ```
 
 - **Unit / property tests** (Vitest + fast-check): matrix inverse, Kalman covariance invariants, viewport round-trips, ellipse geometry.
 - **Behavioural tests**: lifecycle, multi-sensor fusion, identity separation of vessels 40 m apart, a case where greedy association fails and global assignment succeeds, arrival-order insensitivity, stale rejection.
 - **End-to-end quality test**: with the default scenario the engine must match all 12 targets at < 45 m RMSE with at most 1 false track, hold quality across several seeds and in a 60-target scene, degrade when both radars fail, and recover when they return.
 - **Integration test**: a real WebSocket server and client exchange schema-validated frames, operator commands and malformed input.
-- **CI** (`.github/workflows/ci.yml`): lint + typecheck, tests on Node 22 and 24 with coverage thresholds enforced per package, production build, and `npm audit`. Dependabot is configured.
+- **Browser e2e tests** (Playwright, `packages/e2e`): boot the real fusion server (seed 42) and the web app on dedicated ports, then drive the UI in Chromium: the console connects, all 12 targets become matched tracks, the canvas is painted, pause/resume freezes and restarts the clock, failing then restoring both radars degrades then recovers tracking, track selection, timeline replay and Go live, and reset. The simulation is shared by all clients, so these run serially and each test starts from a reset run.
+- **CI** (`.github/workflows/ci.yml`): lint + typecheck, tests on Node 22 and 24 with coverage thresholds enforced per package, Playwright e2e (the HTML report and traces are uploaded on failure), production build, and `npm audit`. Dependabot is configured.
 
 ## Tuning notes
 
@@ -63,4 +66,4 @@ False tracks were traced to manoeuvring targets (mostly aircraft) escaping an ov
 - Association is globally optimal *within one sensor scan* (Hungarian), but hard-decision: no JPDA/MHT, and no assignment across scans or sensors jointly. In the default scenario targets are far apart, so benchmarked accuracy matches the old greedy rule; the difference shows up in close-spaced and crossing cases (see `Tracker global assignment` tests).
 - A late report older than the filter time is folded in at the current filter time (bounded by `staleMs`), not re-run through history.
 - Geometry is a local flat plane in meters; no geodesy.
-- No browser-level (Playwright) tests yet; the UI is covered by component and reducer tests.
+- Browser tests cover Chromium only, and assert behaviour (metrics, table, controls, a painted canvas), not pixel-exact map rendering.

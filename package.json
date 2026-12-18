@@ -16,6 +16,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w @tfc/e2e",
     "build": "npm run build -w @tfc/web",
     "verify": "npm run lint && npm run typecheck && npm run test:coverage && npm run build"
   },
